@@ -1,0 +1,996 @@
+# Fetch metadata for the per-package source cache.
+#
+# Each top-level key under `packages` becomes an OCI image at
+# ${SOURCES_REPO}/<name>, where SOURCES_REPO defaults to
+# ghcr.io/kairos-io/hadron-sources, tagged with the version pinned in
+# the Dockerfile as `ARG <version_arg>=<version>`. The populate-sources
+# workflow reads that ARG default, fetches the
+# tarball from `url` (or the first working entry in `urls`), verifies
+# its `sha256`, and publishes a scratch image containing
+# /sources/downloads/<filename>. Consumers in the Dockerfile do
+#
+#   FROM ${SOURCES_REPO}/<name>:${<version_arg>} AS <name>-download
+#
+# and Docker interpolates both ${SOURCES_REPO} and ${<version_arg>} from
+# their ARG defaults at build time.
+#
+# The Dockerfile is the single source of truth for the versions this
+# project builds against. This file carries only the fetch metadata
+# (urls / sha256 / filename) keyed by the same version_arg the
+# Dockerfile declares. To move the cache elsewhere (offline mirror,
+# forked distro) fetch every listed url at the ARG version in the
+# Dockerfile, verify each sha256, and push to a reachable registry
+# under the same repository layout.
+#
+# Fields per package:
+#   version_arg  Name of the environment variable (and Dockerfile ARG
+#                default) that expands to the pinned version.
+#                Historically some ARGs use different identifiers than
+#                their package name (JSONC_VERSION for json-c,
+#                KERNEL_VERSION for linux), so this mapping is
+#                explicit.
+#   sha256       Expected SHA256 of the fetched tarball. Publish fails
+#                loudly on mismatch (upstream retagged, or wrong pin).
+#   urls         List of upstream URLs tried in order until one returns
+#                a non-empty body. Single-URL packages use a one-element
+#                list; multi-mirror rings (GNU sources, for example)
+#                list all mirrors and the workflow tries them in order.
+#                ${version} is substituted at fetch time from the
+#                Dockerfile ARG default. ${version_underscore} is the
+#                same value with dots replaced by underscores, for
+#                upstreams whose tag is R_2_8_2 rather than 2.8.2.
+#                ${version_major_minor} is the first two components,
+#                for upstreams that file releases under a 2.42/ or
+#                v2.8/ series directory. Both exist so that bumping
+#                the ARG is the only edit a version bump needs; a
+#                literal series in a URL 404s on the first bump.
+#   filename     Path the tarball lands at inside the source image
+#                (/sources/downloads/<filename>). Must match the name
+#                the Dockerfile expects downstream via COPY --from.
+
+packages:
+  acl:
+    version_arg: ACL_VERSION
+    sha256: 73c853c3d44e1f693e5a96a986f1bd19d3d0dac2c7d453e796177774bc4e5f6a
+    urls:
+      - https://download.savannah.gnu.org/releases/acl/acl-${version}.tar.gz
+      - http://download-mirror.savannah.gnu.org/releases/acl/acl-${version}.tar.gz
+    filename: acl.tar.gz
+
+  aports:
+    version_arg: APORTS_VERSION
+    sha256: af0f98a06ac94d84316ade7fbb497407303eb8a145fbf5a43380f09319a92abb
+    urls:
+      - https://gitlab.alpinelinux.org/alpine/aports/-/archive/v${version}/aports-v${version}.tar.gz
+    filename: aports.tar.gz
+
+  argp-standalone:
+    version_arg: ARGP_STANDALONE_VERSION
+    sha256: c29eae929dfebd575c38174f2c8c315766092cec99a8f987569d0cad3c6d64f6
+    urls:
+      - https://github.com/argp-standalone/argp-standalone/archive/refs/tags/${version}.tar.gz
+    filename: argp-standalone.tar.gz
+
+  attr:
+    version_arg: ATTR_VERSION
+    sha256: d42fa374513180bb48cb11a46696f488240e5124ff1e6ad88b0abff706985612
+    urls:
+      - https://download.savannah.nongnu.org/releases/attr/attr-${version}.tar.gz
+      - http://download-mirror.savannah.nongnu.org/releases/attr/attr-${version}.tar.gz
+    filename: attr.tar.gz
+
+  audit:
+    version_arg: AUDIT_VERSION
+    sha256: 42876d195ee2ded19e5f72d7664096eee314928aa36ad346719ba5b25818fc84
+    urls:
+      - https://github.com/linux-audit/audit-userspace/archive/refs/tags/v${version}.tar.gz
+    filename: audit.tar.gz
+
+  autoconf:
+    version_arg: AUTOCONF_VERSION
+    sha256: 9fd672b1c8425fac2fa67fa0477b990987268b90ff36d5f016dae57be0d6b52e
+    urls:
+      - https://ftpmirror.gnu.org/autoconf/autoconf-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/autoconf/autoconf-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/autoconf/autoconf-${version}.tar.xz
+    filename: autoconf.tar.xz
+
+  automake:
+    version_arg: AUTOMAKE_VERSION
+    sha256: f6f34dad4cbe395715762b0710f7c511e39bd5cf777e6b95818ccbecf7714248
+    urls:
+      - https://ftpmirror.gnu.org/automake/automake-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/automake/automake-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/automake/automake-${version}.tar.xz
+    filename: automake.tar.xz
+
+  bash:
+    version_arg: BASH_VERSION
+    sha256: 0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
+    urls:
+      - https://ftpmirror.gnu.org/bash/bash-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/bash/bash-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/bash/bash-${version}.tar.gz
+    filename: bash.tar.gz
+
+  bc:
+    version_arg: BC_VERSION
+    sha256: 1f13663ba0f2435b684321714a4d0b9fff32bb951fc78dc7424cd69bba5c0d3a
+    urls:
+      - https://github.com/gavinhoward/bc/releases/download/${version}/bc-${version}.tar.xz
+    filename: bc.tar.xz
+
+  binutils:
+    version_arg: BINUTILS_VERSION
+    sha256: 154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff
+    urls:
+      - https://sourceware.org/pub/binutils/releases/binutils-${version}.tar.xz
+    filename: binutils.tar.xz
+
+  bison:
+    version_arg: BISON_VERSION
+    sha256: 9bba0214ccf7f1079c5d59210045227bcf619519840ebfa80cd3849cff5a5bf2
+    urls:
+      - https://ftpmirror.gnu.org/bison/bison-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/bison/bison-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/bison/bison-${version}.tar.xz
+    filename: bison.tar.xz
+
+  busybox:
+    version_arg: BUSYBOX_VERSION
+    sha256: 34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2
+    urls:
+      - https://busybox.net/downloads/busybox-${version}.tar.bz2
+      - https://sources.openwrt.org/busybox-${version}.tar.bz2
+    filename: busybox.tar.bz2
+
+  ca-certificates:
+    version_arg: CA_CERTIFICATES_VERSION
+    sha256: 1048bc7f50fa42a6621bc2f8816173f89a0c0098f26dff072bc8fe40af714400
+    urls:
+      - https://gitlab.alpinelinux.org/alpine/ca-certificates/-/archive/${version}/ca-certificates-${version}.tar.bz2
+      - https://distfiles.alpinelinux.org/distfiles/edge/ca-certificates-${version}.tar.bz2
+    filename: ca-certificates.tar.bz2
+
+  cifs-utils:
+    version_arg: CIFS_UTILS_VERSION
+    sha256: 9f3750f402520b15c2c8eb52fd485df6ea77e5e66fe5e39ce8ac4386c32c0296
+    urls:
+      - https://download.samba.org/pub/linux-cifs/cifs-utils/cifs-utils-${version}.tar.bz2
+      - https://deb.debian.org/debian/pool/main/c/cifs-utils/cifs-utils_${version}.orig.tar.bz2
+      - https://distfiles.alpinelinux.org/distfiles/edge/cifs-utils-${version}.tar.bz2
+    filename: cifs-utils.tar.bz2
+
+  cmake:
+    version_arg: CMAKE_VERSION
+    sha256: a79bf33cbe05686fdf79c2bbbcfe5e8e62ad16d3d540fa737cbedfeed41fb69e
+    urls:
+      - https://github.com/Kitware/CMake/releases/download/v${version}/cmake-${version}.tar.gz
+    filename: cmake.tar.gz
+
+  conntrack-tools:
+    version_arg: CONNTRACK_TOOLS_VERSION
+    sha256: c15afe488a8d408c9d6d61e97dbd19f3c591942f62c13df6453a961ca4231cae
+    urls:
+      - https://www.netfilter.org/projects/conntrack-tools/files/conntrack-tools-${version}.tar.xz
+    filename: conntrack-tools.tar.xz
+
+  coreutils:
+    version_arg: COREUTILS_VERSION
+    sha256: a480198559733e9b3da999e90543ac6f888a2caa544d8d664c5a1f17e528e210
+    urls:
+      - https://ftpmirror.gnu.org/coreutils/coreutils-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/coreutils/coreutils-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/coreutils/coreutils-${version}.tar.xz
+    filename: coreutils.tar.xz
+
+  cracklib:
+    version_arg: CRACKLIB_VERSION
+    sha256: 4f2d151a2930ab2644def5f9e0e4dad7446ccbd3f2dd41960e91398d93c3129e
+    urls:
+      - https://github.com/cracklib/cracklib/releases/download/v${version}/cracklib-${version}.tar.bz2
+    filename: cracklib.tar.bz2
+
+  cryptsetup:
+    version_arg: CRYPTSETUP_VERSION
+    sha256: 8667085a4f59174928948b501b4a2a68f7f1cce1cfe46170b8f40fa6534742b3
+    urls:
+      - https://cdn.kernel.org/pub/linux/utils/cryptsetup/v${version_major_minor}/cryptsetup-${version}.tar.xz
+    filename: cryptsetup.tar.xz
+
+  curl:
+    version_arg: CURL_VERSION
+    sha256: e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49
+    urls:
+      - https://curl.se/download/curl-${version}.tar.gz
+    filename: curl.tar.gz
+
+  dbus:
+    version_arg: DBUS_VERSION
+    sha256: d08b05526c2cb7966a5fb79210d6112b1aca3d135f315c1b302e14b4b0297dac
+    urls:
+      - https://dbus.freedesktop.org/releases/dbus/dbus-${version}.tar.xz
+    filename: dbus.tar.xz
+
+  diffutils:
+    version_arg: DIFFUTILS_VERSION
+    sha256: 7c8b7f9fc8609141fdea9cece85249d308624391ff61dedaf528fcb337727dfd
+    urls:
+      - https://ftpmirror.gnu.org/diffutils/diffutils-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/diffutils/diffutils-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/diffutils/diffutils-${version}.tar.xz
+    filename: diffutils.tar.xz
+
+  dosfstools:
+    version_arg: DOSFSTOOLS_VERSION
+    sha256: 64926eebf90092dca21b14259a5301b7b98e7b1943e8a201c7d726084809b527
+    urls:
+      - https://github.com/dosfstools/dosfstools/releases/download/v${version}/dosfstools-${version}.tar.gz
+    filename: dosfstools.tar.gz
+
+  dracut:
+    version_arg: DRACUT_VERSION
+    sha256: a476ed20c8675ab6fd760a8210b2393afca0321d411747f3976f54fbb4b436b3
+    urls:
+      - https://github.com/dracut-ng/dracut-ng/archive/refs/tags/${version}.tar.gz
+    filename: dracut.tar.gz
+
+  dwarves:
+    version_arg: DWARVES_VERSION
+    sha256: 34314c33a3c86524f2bc0c60b72b94bc4fac4a880648349813282afe6006002b
+    urls:
+      - https://github.com/acmel/dwarves/archive/refs/tags/v${version}.tar.gz
+    filename: dwarves.tar.gz
+
+  e2fsprogs:
+    version_arg: E2FSPROGS_VERSION
+    sha256: fd5bf388cbdbe006a3d3b318d983b2948382440acc85a87f1e7d108653e8db0b
+    urls:
+      - https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v${version}/e2fsprogs-${version}.tar.xz
+    filename: e2fsprogs.tar.xz
+
+  elfutils:
+    version_arg: ELFUTILS_VERSION
+    sha256: 1fdf525f22dcf796d99a99ba3ea00a1f7b1ae5421bc62e8443a708920b99b904
+    urls:
+      - https://sourceware.org/elfutils/ftp/${version}/elfutils-${version}.tar.bz2
+    filename: elfutils.tar.bz2
+
+  expat:
+    version_arg: EXPAT_VERSION
+    sha256: b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f
+    urls:
+      - https://github.com/libexpat/libexpat/releases/download/R_${version_underscore}/expat-${version}.tar.gz
+    filename: expat.tar.gz
+
+  findutils:
+    version_arg: FINDUTILS_VERSION
+    sha256: bfd19cb06cc71f3352d567e90284d8cdac02ac89774bbeadf0b533b0c11432fd
+    urls:
+      - https://ftpmirror.gnu.org/findutils/findutils-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/findutils/findutils-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/findutils/findutils-${version}.tar.xz
+    filename: findutils.tar.xz
+
+  flex:
+    version_arg: FLEX_VERSION
+    sha256: 54dac3d7ae3852a0eb863e28beb14d7e9125b53c830dd4d60b1e5b42c62d9acc
+    urls:
+      - https://github.com/westes/flex/releases/download/v${version}/flex-${version}.tar.gz
+    filename: flex.tar.gz
+
+  freetype:
+    version_arg: FREETYPE_VERSION
+    sha256: 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5
+    urls:
+      - https://download-mirror.savannah.gnu.org/releases/freetype/freetype-${version}.tar.xz
+      - https://download.savannah.gnu.org/releases/freetype/freetype-${version}.tar.xz
+      - https://downloads.sourceforge.net/freetype/freetype-${version}.tar.xz
+    filename: freetype.tar.xz
+
+  gawk:
+    version_arg: GAWK_VERSION
+    sha256: b95e4909533b5f988c6b5e5539b3b3ddf76e7d7df02ca2e5b5b7d6f62db78e6a
+    urls:
+      - https://ftpmirror.gnu.org/gawk/gawk-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/gawk/gawk-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/gawk/gawk-${version}.tar.xz
+    filename: gawk.tar.xz
+
+  gcc:
+    version_arg: GCC_VERSION
+    sha256: fa59c1beef8995f27c4d71c1df227587189315d3e6faff1bb4306e61b0c530eb
+    urls:
+      - https://ftpmirror.gnu.org/gcc/gcc-${version}/gcc-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/gcc/gcc-${version}/gcc-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/gcc/gcc-${version}/gcc-${version}.tar.xz
+    filename: gcc.tar.xz
+
+  gdb:
+    version_arg: GDB_VERSION
+    sha256: fb83623deb238cab91ad17f8a906e2da26d0b4620fb1da43c20a274252e51082
+    urls:
+      - https://sourceware.org/pub/gdb/releases/gdb-${version}.tar.gz
+    filename: gdb.tar.gz
+
+  glib:
+    version_arg: GLIB_VERSION
+    sha256: edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd
+    urls:
+      - https://download.gnome.org/sources/glib/${version_major_minor}/glib-${version}.tar.xz
+    filename: glib.tar.xz
+
+  gmp:
+    version_arg: GMP_VERSION
+    sha256: ac28211a7cfb609bae2e2c8d6058d66c8fe96434f740cf6fe2e47b000d1c20cb
+    urls:
+      - https://ftpmirror.gnu.org/gmp/gmp-${version}.tar.bz2
+      - https://ftp.gnu.org/gnu/gmp/gmp-${version}.tar.bz2
+      - https://mirror.netcologne.de/gnu/gmp/gmp-${version}.tar.bz2
+    filename: gmp.tar.bz2
+
+  gperf:
+    version_arg: GPERF_VERSION
+    sha256: fd87e0aba7e43ae054837afd6cd4db03a3f2693deb3619085e6ed9d8d9604ad8
+    urls:
+      - https://ftpmirror.gnu.org/gperf/gperf-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/gperf/gperf-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/gperf/gperf-${version}.tar.gz
+    filename: gperf.tar.gz
+
+  grep:
+    version_arg: GREP_VERSION
+    sha256: 2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9
+    urls:
+      - https://ftpmirror.gnu.org/grep/grep-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/grep/grep-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/grep/grep-${version}.tar.xz
+    filename: grep.tar.xz
+
+  grub:
+    version_arg: GRUB_VERSION
+    sha256: bc8d3c73535b8838d8c8e2654d73edc4e6ae8c8acdb45d5df5dc9a1547446d43
+    urls:
+      - https://ftpmirror.gnu.org/grub/grub-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/grub/grub-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/grub/grub-${version}.tar.xz
+    filename: grub.tar.xz
+
+  gzip:
+    version_arg: GZIP_VERSION
+    sha256: 9aa0cc780dec156b8282844833b342ab7cb08c25d2cd9a1869cdd0df31deff48
+    urls:
+      - https://ftpmirror.gnu.org/gzip/gzip-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/gzip/gzip-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/gzip/gzip-${version}.tar.xz
+    filename: gzip.tar.xz
+
+  iproute2:
+    version_arg: IPROUTE2_VERSION
+    sha256: 5c1789d290bba048a6135ed1ab81b0402dd0fb528d1f1421765c42b1fc3d6289
+    urls:
+      - https://www.kernel.org/pub/linux/utils/net/iproute2/iproute2-${version}.tar.xz
+      - https://mirrors.edge.kernel.org/pub/linux/utils/net/iproute2/iproute2-${version}.tar.xz
+    filename: iproute2.tar.xz
+
+  iptables:
+    version_arg: IPTABLES_VERSION
+    sha256: 1afcd33da9e8f913ace6a2126788162e207e26f5d5e29c6573c0e581ffc58b99
+    urls:
+      - https://www.netfilter.org/projects/iptables/files/iptables-${version}.tar.xz
+    filename: iptables.tar.xz
+
+  json-c:
+    version_arg: JSONC_VERSION
+    sha256: 37ad0249902e301bd9052bf712e511fcc6acff4ecaad4b5900aad9ce564e26de
+    urls:
+      - https://s3.amazonaws.com/json-c_releases/releases/json-c-${version}.tar.gz
+    filename: json-c.tar.gz
+
+  kbd:
+    version_arg: KBD_VERSION
+    sha256: 4ed59299759457aa6424b4a4ce116625ec27660f6492e4be264d326053fe4261
+    urls:
+      - https://www.kernel.org/pub/linux/utils/kbd/kbd-${version}.tar.gz
+    filename: kbd.tar.gz
+
+  keyutils:
+    version_arg: KEYUTILS_VERSION
+    sha256: a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4
+    urls:
+      - https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/snapshot/keyutils-${version}.tar.gz
+    filename: keyutils.tar.gz
+
+  kmod:
+    version_arg: KMOD_VERSION
+    sha256: e21224ee8370ef161ae11502d2d9af3d359af6efbcd61b9aef402c162ffaf063
+    urls:
+      - https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-${version}.tar.gz
+    filename: kmod.tar.gz
+
+  less:
+    version_arg: LESS_VERSION
+    sha256: d1008fb78dcae1323ddab664bcb352a61f022b1b131bd8018548e021d975ec7a
+    urls:
+      - https://www.greenwoodsoftware.com/less/less-${version}.tar.gz
+    filename: less.tar.gz
+
+  libaio:
+    version_arg: LIBAIO_VERSION
+    sha256: 2c44d1c5fd0d43752287c9ae1eb9c023f04ef848ea8d4aafa46e9aedb678200b
+    urls:
+      - https://releases.pagure.org/libaio/libaio-${version}.tar.gz
+    filename: libaio.tar.gz
+
+  libbpf:
+    version_arg: LIBBPF_VERSION
+    sha256: b7a1e685f90f6a63ead0dd85d053694b222975da8d09c1a966041cff6f0055ff
+    urls:
+      - https://github.com/libbpf/libbpf/archive/refs/tags/v${version}.tar.gz
+    filename: libbpf.tar.gz
+
+  libcap:
+    version_arg: LIBCAP_VERSION
+    sha256: 0d621e562fd932ccf67b9660fb018e468a683d7b827541df27813228c996bb11
+    urls:
+      - https://cdn.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-${version}.tar.xz
+    filename: libcap.tar.xz
+
+  libelf:
+    version_arg: LIBELF_VERSION
+    sha256: d34a03e25d337a37580b80e1200dd16341766ccf25da8e6bca07312f74fb8da0
+    urls:
+      - https://github.com/arachsys/libelf/archive/refs/tags/v${version}.tar.gz
+    filename: libelf.tar.gz
+
+  libevent:
+    version_arg: LIBEVENT_VERSION
+    sha256: f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c
+    urls:
+      - https://github.com/libevent/libevent/releases/download/release-${version}-stable/libevent-${version}-stable.tar.gz
+    filename: libevent.tar.gz
+
+  libffi:
+    version_arg: LIBFFI_VERSION
+    sha256: a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92
+    urls:
+      - https://github.com/libffi/libffi/releases/download/v${version}/libffi-${version}.tar.gz
+    filename: libffi.tar.gz
+
+  libiconv:
+    version_arg: ICONV_VERSION
+    sha256: 88dd96a8c0464eca144fc791ae60cd31cd8ee78321e67397e25fc095c4a19aa6
+    urls:
+      - https://ftpmirror.gnu.org/libiconv/libiconv-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/libiconv/libiconv-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/libiconv/libiconv-${version}.tar.gz
+    filename: libiconv.tar.gz
+
+  libkcapi:
+    version_arg: LIBKCAPI_VERSION
+    sha256: 8d24a355509d500a520a76c7f919772279e6961073a01f2ef2bdaf8edce32fce
+    urls:
+      - https://github.com/smuellerDD/libkcapi/archive/refs/tags/v${version}.tar.gz
+    filename: libkcapi.tar.gz
+
+  libmnl:
+    version_arg: LIBMNL_VERSION
+    sha256: 274b9b919ef3152bfb3da3a13c950dd60d6e2bcd54230ffeca298d03b40d0525
+    urls:
+      - https://www.netfilter.org/projects/libmnl/files/libmnl-${version}.tar.bz2
+    filename: libmnl.tar.bz2
+
+  libnetfilter_conntrack:
+    version_arg: LIBNETFILTER_CONNTRACK_VERSION
+    sha256: 769d3eaf57fa4fbdb05dd12873b6cb9a5be7844d8937e222b647381d44284820
+    urls:
+      - https://www.netfilter.org/projects/libnetfilter_conntrack/files/libnetfilter_conntrack-${version}.tar.xz
+    filename: libnetfilter_conntrack.tar.xz
+
+  libnetfilter_cthelper:
+    version_arg: LIBNETFILTER_CTHELPER_VERSION
+    sha256: 14073d5487233897355d3ff04ddc1c8d03cc5ba8d2356236aa88161a9f2dc912
+    urls:
+      - https://www.netfilter.org/projects/libnetfilter_cthelper/files/libnetfilter_cthelper-${version}.tar.bz2
+    filename: libnetfilter_cthelper.tar.bz2
+
+  libnetfilter_cttimeout:
+    version_arg: LIBNETFILTER_CTTIMEOUT_VERSION
+    sha256: 0b59da2f3204e1c80cb85d1f6d72285fc07b01a2f5678abf5dccfbbefd650325
+    urls:
+      - https://www.netfilter.org/projects/libnetfilter_cttimeout/files/libnetfilter_cttimeout-${version}.tar.bz2
+    filename: libnetfilter_cttimeout.tar.bz2
+
+  libnetfilter_queue:
+    version_arg: LIBNETFILTER_QUEUE_VERSION
+    sha256: f9ff3c11305d6e03d81405957bdc11aea18e0d315c3e3f48da53a24ba251b9f5
+    urls:
+      - https://www.netfilter.org/projects/libnetfilter_queue/files/libnetfilter_queue-${version}.tar.bz2
+    filename: libnetfilter_queue.tar.bz2
+
+  libnfnetlink:
+    version_arg: LIBNFNETLINK_VERSION
+    sha256: b064c7c3d426efb4786e60a8e6859b82ee2f2c5e49ffeea640cfe4fe33cbc376
+    urls:
+      - https://www.netfilter.org/projects/libnfnetlink/files/libnfnetlink-${version}.tar.bz2
+    filename: libnfnetlink.tar.bz2
+
+  libnftnl:
+    version_arg: LIBNFTNL_VERSION
+    sha256: c97abc3409f8fa396b4462b2bb7f147a3a47a4ddc97cfa0b2f18890c9cfde8b0
+    urls:
+      - https://www.netfilter.org/projects/libnftnl/files/libnftnl-${version}.tar.xz
+    filename: libnftnl.tar.xz
+
+  libnl:
+    version_arg: LIBNL_VERSION
+    sha256: fc51ca7196f1a3f5fdf6ffd3864b50f4f9c02333be28be4eeca057e103c0dd18
+    urls:
+      - https://github.com/thom311/libnl/releases/download/libnl${version_underscore}/libnl-${version}.tar.gz
+    filename: libnl.tar.gz
+
+  libpwquality:
+    version_arg: LIBPWQUALITY_VERSION
+    sha256: 6fcf18b75d305d99d04d2e42982ed5b787a081af2842220ed63287a2d6a10988
+    urls:
+      - https://github.com/libpwquality/libpwquality/releases/download/libpwquality-${version}/libpwquality-${version}.tar.bz2
+    filename: libpwquality.tar.bz2
+
+  libseccomp:
+    version_arg: SECCOMP_VERSION
+    sha256: 6b845d352c6d7887d8d134c43d86850d40f5dcee11ad1675c18197ae4d869d42
+    urls:
+      - https://github.com/seccomp/libseccomp/releases/download/v${version}/libseccomp-${version}.tar.gz
+    filename: libseccomp.tar.gz
+
+  libtirpc:
+    version_arg: LIBTIRPC_VERSION
+    sha256: 8839959bfcc7a0f4c609d8e4f53f1c67ae33de23775ec35beb39ff15adf11920
+    urls:
+      - https://downloads.sourceforge.net/project/libtirpc/libtirpc/${version}/libtirpc-${version}.tar.bz2
+    filename: libtirpc.tar.bz2
+
+  libtool:
+    version_arg: LIBTOOL_VERSION
+    sha256: f81f5860666b0bc7d84baddefa60d1cb9fa6fceb2398cc3baca6afaa60266675
+    urls:
+      - https://ftpmirror.gnu.org/libtool/libtool-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/libtool/libtool-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/libtool/libtool-${version}.tar.xz
+    filename: libtool.tar.xz
+
+  libucontext:
+    version_arg: LIBUCONTEXT_VERSION
+    sha256: 9230397327bbf580e04c9456d1509e9af19599c7f6deca7f75969ece6e9d598e
+    urls:
+      - https://github.com/kaniini/libucontext/archive/refs/tags/libucontext-${version}.tar.gz
+    filename: libucontext.tar.gz
+
+  libxml2:
+    version_arg: LIBXML2_VERSION
+    sha256: 98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821
+    urls:
+      - https://download.gnome.org/sources/libxml2/${version_major_minor}/libxml2-${version}.tar.xz
+    filename: libxml2.tar.xz
+
+  linux:
+    version_arg: KERNEL_VERSION
+    sha256: c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d
+    urls:
+      - https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${version}.tar.xz
+    filename: linux.tar.xz
+
+  lvm2:
+    version_arg: LVM2_VERSION
+    sha256: 42f829927d2d459f5733fcdb38a5bf2455a8b84072193092450a9c69d6596eca
+    urls:
+      - http://ftp-stud.fht-esslingen.de/pub/Mirrors/sourceware.org/lvm2/releases/LVM2.${version}.tgz
+    filename: lvm2.tgz
+
+  lz4:
+    version_arg: LZ4_VERSION
+    sha256: 683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7
+    urls:
+      - https://github.com/lz4/lz4/archive/v${version}.tar.gz
+    filename: lz4.tar.gz
+
+  m4:
+    version_arg: M4_VERSION
+    sha256: f25c6ab51548a73a75558742fb031e0625d6485fe5f9155949d6486a2408ab66
+    urls:
+      - https://ftpmirror.gnu.org/m4/m4-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/m4/m4-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/m4/m4-${version}.tar.xz
+    filename: m4.tar.xz
+
+  make:
+    version_arg: MAKE_VERSION
+    sha256: dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3
+    urls:
+      - https://ftpmirror.gnu.org/make/make-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/make/make-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/make/make-${version}.tar.gz
+    filename: make.tar.gz
+
+  mpc:
+    version_arg: MPC_VERSION
+    sha256: 91204cd32f164bd3b7c992d4a6a8ce6519511aadab30f78b6982d0bf8d73e931
+    urls:
+      - https://ftpmirror.gnu.org/mpc/mpc-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/mpc/mpc-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/mpc/mpc-${version}.tar.xz
+    filename: mpc.tar.xz
+
+  mpfr:
+    version_arg: MPFR_VERSION
+    sha256: 9ad62c7dc910303cd384ff8f1f4767a655124980bb6d8650fe62c815a231bb7b
+    urls:
+      - https://ftpmirror.gnu.org/mpfr/mpfr-${version}.tar.bz2
+      - https://ftp.gnu.org/gnu/mpfr/mpfr-${version}.tar.bz2
+      - https://mirror.netcologne.de/gnu/mpfr/mpfr-${version}.tar.bz2
+    filename: mpfr.tar.bz2
+
+  mspack:
+    version_arg: MSPACK_VERSION
+    sha256: e9941cbfdab991af2afdd16ac746d3e194012838d81c80ce14d6a61bc69f78ce
+    urls:
+      - https://github.com/kyz/libmspack/archive/refs/tags/v${version}.tar.gz
+    filename: mspack.tar.gz
+
+  multipath-tools:
+    version_arg: MULTIPATH_TOOLS_VERSION
+    sha256: 99e4a4b8c245479dd5c5d473a031acb67d752b94dcd76be172279cd445845421
+    urls:
+      - https://github.com/opensvc/multipath-tools/archive/refs/tags/${version}.tar.gz
+    filename: multipath-tools.tar.gz
+
+  musl:
+    version_arg: MUSL_VERSION
+    sha256: d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a
+    urls:
+      - https://musl.libc.org/releases/musl-${version}.tar.gz
+      - https://distfiles.alpinelinux.org/distfiles/edge/musl-${version}.tar.gz
+    filename: musl.tar.gz
+
+  # A second, separately-versioned entry, not a duplicate of `musl` above.
+  # This is what mussel (the vendored cross-toolchain builder in stage0,
+  # not the final rootfs) pins internally -- 1.2.5, not 1.2.6 -- and
+  # mussel's own musl_sum checksum, already the value every prior
+  # successful build has verified against. mussel fetches this straight
+  # from musl.libc.org itself with no fallback, which is what's actually
+  # failing (stage0 timing out on musl.libc.org, not on riscv64 at all).
+  # Cached here the same way as every other source in this file, then
+  # pre-staged into mussel's own source directory before it runs, so it
+  # never touches musl.libc.org directly. See stage0 in Dockerfile.
+  musl-toolchain:
+    version_arg: MUSL_TOOLCHAIN_VERSION
+    sha256: a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4
+    urls:
+      - https://musl.libc.org/releases/musl-${version}.tar.gz
+      # Alpine keeps 1.2.5 on its 3.20 branch, not on edge. A version bump
+      # here must move this path to the branch that carries the new tarball.
+      - https://distfiles.alpinelinux.org/distfiles/v3.20/musl-${version}.tar.gz
+    filename: musl-toolchain.tar.gz
+
+  musl-fts:
+    version_arg: FTS_VERSION
+    sha256: 49ae567a96dbab22823d045ffebe0d6b14b9b799925e9ca9274d47d26ff482a6
+    urls:
+      - https://github.com/pullmoll/musl-fts/archive/v${version}.tar.gz
+    filename: musl-fts.tar.gz
+
+  musl-obstack:
+    version_arg: MUSL_OBSTACK_VERSION
+    sha256: 9ffb3479b15df0170eba4480e51723c3961dbe0b461ec289744622db03a69395
+    urls:
+      - https://github.com/void-linux/musl-obstack/archive/refs/tags/v${version}.tar.gz
+    filename: musl-obstack.tar.gz
+
+  ncurses:
+    version_arg: NCURSES_VERSION
+    sha256: 355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11
+    urls:
+      - https://ftpmirror.gnu.org/ncurses/ncurses-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/ncurses/ncurses-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/ncurses/ncurses-${version}.tar.gz
+    filename: ncurses.tar.gz
+
+  nfs-utils:
+    version_arg: NFS_UTILS_VERSION
+    sha256: a54163d8dd589fc87048c6029011bda101a580c27770a377558be2422a976afb
+    urls:
+      - https://www.kernel.org/pub/linux/utils/nfs-utils/${version}/nfs-utils-${version}.tar.xz
+    filename: nfs-utils.tar.xz
+
+  nftables:
+    version_arg: NFTABLES_VERSION
+    sha256: a6fbf060d8d4fff001517a2b94f356bb4366bfbf0ba366366f9d27cc38caa58f
+    urls:
+      - https://www.netfilter.org/projects/nftables/files/nftables-${version}.tar.xz
+      - https://ftp.netfilter.org/pub/nftables/nftables-${version}.tar.xz
+    filename: nftables.tar.xz
+
+  open-vm-tools:
+    version_arg: OPENVM_TOOLS_VERSION
+    sha256: ef76663e811f92c5b9dd18f3bc2a7a87f9fa3e7c1285101142a02dba9f9ce27d
+    urls:
+      - https://github.com/vmware/open-vm-tools/archive/stable-${version}.tar.gz
+    filename: open-vm-tools.tar.gz
+
+  openscsi:
+    version_arg: OPEN_SCSI_VERSION
+    sha256: 1c3a8ad7d86e57d247a08c013f5055ef695b3a07ed760d1aea7d90b9f9011602
+    urls:
+      - https://github.com/open-iscsi/open-iscsi/archive/refs/tags/${version}.tar.gz
+    filename: openscsi.tar.gz
+
+  openssh:
+    version_arg: OPENSSH_VERSION
+    sha256: 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+    urls:
+      - https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-${version}.tar.gz
+    filename: openssh.tar.gz
+
+  openssl:
+    version_arg: OPENSSL_VERSION
+    sha256: a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98
+    urls:
+      - https://www.openssl.org/source/openssl-${version}.tar.gz
+    filename: openssl.tar.gz
+
+  openssl-fips:
+    version_arg: OPENSSL_FIPS_VERSION
+    sha256: 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+    urls:
+      - https://www.openssl.org/source/openssl-${version}.tar.gz
+    filename: openssl-fips.tar.gz
+
+  pam:
+    version_arg: PAM_VERSION
+    sha256: c343f85891c6fbdd039599612a63144a4c6ebc1b74cad7cfd1e49315d67c0ab2
+    urls:
+      - https://github.com/linux-pam/linux-pam/releases/download/v${version}/Linux-PAM-${version}.tar.xz
+    filename: pam.tar.xz
+
+  parted:
+    version_arg: PARTED_VERSION
+    sha256: a2b7811f47b0ddb1f7b1d0aa456f7c1270da70708ce231c2fe054c7199eafa63
+    urls:
+      - https://ftpmirror.gnu.org/parted/parted-${version}.tar.xz
+      - https://ftp.gnu.org/gnu/parted/parted-${version}.tar.xz
+      - https://mirror.netcologne.de/gnu/parted/parted-${version}.tar.xz
+    filename: parted.tar.xz
+
+  patch:
+    version_arg: PATCH_VERSION
+    sha256: 0f7b43c7ea450c5d3e9eaf8301177628bc0171d580b2bd6a72822409767144ff
+    urls:
+      - https://ftpmirror.gnu.org/patch/patch-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/patch/patch-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/patch/patch-${version}.tar.gz
+    filename: patch.tar.gz
+
+  pax-utils:
+    version_arg: PAX_UTILS_VERSION
+    sha256: aa01db76341e64c9c6895d83f6b5f835a3cc9efdf1c21c72b8e45f1b0add32c7
+    urls:
+      - https://github.com/gentoo/pax-utils/archive/refs/tags/v${version}.tar.gz
+    filename: pax-utils.tar.gz
+
+  pcre2:
+    version_arg: PCRE2_VERSION
+    sha256: 929f0b20e62879252a15886b06c89f1edef61a363cbd5826fb041080a5e557ae
+    urls:
+      - https://github.com/PCRE2Project/pcre2/releases/download/pcre2-${version}/pcre2-${version}.tar.gz
+    filename: pcre2.tar.gz
+
+  perl:
+    version_arg: PERL_VERSION
+    sha256: b9a53d539af95412ecce2bdd548eac9beaf559ea48ace5dd8427504c25b01b46
+    urls:
+      - https://github.com/Perl/perl5/archive/refs/tags/v${version}.tar.gz
+    filename: perl.tar.gz
+
+  pkgconf:
+    version_arg: PKGCONFIG_VERSION
+    sha256: d0cd841bc8e55b9da888106c00dc256d05b7d1d8e5a46f4be4eb4c5125bd2dc4
+    urls:
+      - https://distfiles.dereferenced.org/pkgconf/pkgconf-${version}.tar.xz
+    filename: pkgconf.tar.xz
+
+  popt:
+    version_arg: POPT_VERSION
+    sha256: c25a4838fc8e4c1c8aacb8bd620edb3084a3d63bf8987fdad3ca2758c63240f9
+    urls:
+      - http://ftp.rpm.org/popt/releases/popt-1.x/popt-${version}.tar.gz
+    filename: popt.tar.gz
+
+  procps-ng:
+    version_arg: PROCPS_NG_VERSION
+    sha256: 9d2021f47a4501c667862c9942a92d1953694b21d11bcd1702e83eb594e3d67d
+    urls:
+      - https://downloads.sourceforge.net/project/procps-ng/Production/procps-ng-${version}.tar.xz
+    filename: procps-ng.tar.xz
+
+  python:
+    version_arg: PYTHON_VERSION
+    sha256: 8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de
+    urls:
+      - https://www.python.org/ftp/python/${version}/Python-${version}.tar.xz
+    filename: Python.tar.xz
+
+  qemu:
+    version_arg: QEMU_AGENT_VERSION
+    sha256: 2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458
+    urls:
+      - https://download.qemu.org/qemu-${version}.tar.xz
+    filename: qemu.tar.xz
+
+  readline:
+    version_arg: READLINE_VERSION
+    sha256: fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc
+    urls:
+      - https://ftpmirror.gnu.org/readline/readline-${version}.tar.gz
+      - https://ftp.gnu.org/gnu/readline/readline-${version}.tar.gz
+      - https://mirror.netcologne.de/gnu/readline/readline-${version}.tar.gz
+    filename: readline.tar.gz
+
+  rsync:
+    version_arg: RSYNC_VERSION
+    sha256: a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8
+    urls:
+      - https://github.com/RsyncProject/rsync/releases/download/v${version}/rsync-${version}.tar.gz
+    filename: rsync.tar.gz
+
+  shadow:
+    version_arg: SHADOW_VERSION
+    sha256: 639d03cd7821b4086deba50485a1b8041acbb0d1d3c33c20ebd4708e0eeb9bc7
+    urls:
+      - https://github.com/shadow-maint/shadow/releases/download/${version}/shadow-${version}.tar.xz
+    filename: shadow.tar.xz
+
+  shim:
+    version_arg: SHIM_VERSION
+    sha256: 46319cd228d8f2c06c744241c0f342412329a7c630436fce7f82cf6936b1d603
+    urls:
+      - https://github.com/rhboot/shim/releases/download/${version}/shim-${version}.tar.bz2
+    filename: shim.tar.bz2
+
+  sqlite3:
+    version_arg: SQLITE3_VERSION
+    sha256: 41bba7dd1793db5a7c2c24de168226d30c4cc969b3d786c353afe55e49d7e5bf
+    urls:
+      - https://github.com/sqlite/sqlite/archive/refs/tags/version-${version}.tar.gz
+    filename: sqlite3.tar.gz
+
+  strace:
+    version_arg: STRACE_VERSION
+    sha256: 529634c40910895a9a1f3c5c1e65da2ca9ed72fb158dfc4bcc89efdf05e39b72
+    urls:
+      - https://strace.io/files/${version}/strace-${version}.tar.xz
+    filename: strace.tar.xz
+
+  sudo:
+    version_arg: SUDO_VERSION
+    sha256: 4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb
+    urls:
+      - https://www.sudo.ws/dist/sudo-${version}.tar.gz
+    filename: sudo.tar.gz
+
+  systemd:
+    version_arg: SYSTEMD_VERSION
+    sha256: 116432ee9dce9bfef4c7da7963c6de41899ab44197f2876ee99545707a5c7c1f
+    urls:
+      - https://github.com/systemd/systemd/archive/refs/tags/v${version}.tar.gz
+    filename: systemd.tar.gz
+
+  talloc:
+    version_arg: TALLOC_VERSION
+    sha256: 912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007
+    urls:
+      - https://download.samba.org/pub/talloc/talloc-${version}.tar.gz
+      - https://distfiles.alpinelinux.org/distfiles/edge/talloc-${version}.tar.gz
+    filename: talloc.tar.gz
+
+  tpm2-tss:
+    version_arg: TPM2_TSS_VERSION
+    sha256: 8c383fca3ccc1c37c4103ecc7b10e8bfad5663bd4968237d02e9fd8367c8dae5
+    urls:
+      - https://github.com/tpm2-software/tpm2-tss/releases/download/${version}/tpm2-tss-${version}.tar.gz
+    filename: tpm2-tss.tar.gz
+
+  # IANA time zone database (kairos-io/kairos#5528). tzcode carries zic, the
+  # compiler the tzdata stage builds to turn the tzdata sources into the
+  # /usr/share/zoneinfo tree. IANA releases both together under one version,
+  # but each keeps its own ARG so the component manifest lists both. The second
+  # url is the same release on IANA's ftp host, served over https.
+  tzcode:
+    version_arg: TZCODE_VERSION
+    sha256: 5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6
+    urls:
+      - https://data.iana.org/time-zones/releases/tzcode${version}.tar.gz
+      - https://ftp.iana.org/tz/releases/tzcode${version}.tar.gz
+    filename: tzcode.tar.gz
+
+  tzdata:
+    version_arg: TZDATA_VERSION
+    sha256: 01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d
+    urls:
+      - https://data.iana.org/time-zones/releases/tzdata${version}.tar.gz
+      - https://ftp.iana.org/tz/releases/tzdata${version}.tar.gz
+    filename: tzdata.tar.gz
+
+  # The precompiled BDF release, not the unifont source tarball: grub needs
+  # the glyphs only, and building unifont from source would pull perl, GD,
+  # bdftopcf and imagemagick into the toolchain for nothing. unifoundry is the
+  # upstream that publishes the font-builds directory, hence the single host;
+  # the second url is the same file over plain http, for a runner that cannot
+  # complete the TLS handshake.
+  unifont:
+    version_arg: UNIFONT_VERSION
+    sha256: 3d73068bacf35522cd5f6d13bdc7491f933e320a7c04662162b61b05700085aa
+    urls:
+      - https://unifoundry.com/pub/unifont/unifont-${version}/font-builds/unifont-${version}.bdf.gz
+      - http://unifoundry.com/pub/unifont/unifont-${version}/font-builds/unifont-${version}.bdf.gz
+    filename: unifont.bdf.gz
+
+  urcu:
+    version_arg: URCU_VERSION
+    sha256: 2556b83adc0f9b3ac8024e613e17d014d04c4c49110604ce55fcb14eae32edd3
+    urls:
+      - https://lttng.org/files/urcu/userspace-rcu-${version}.tar.bz2
+    filename: urcu.tar.bz2
+
+  util-linux:
+    version_arg: UTIL_LINUX_VERSION
+    sha256: fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec
+    urls:
+      - https://www.kernel.org/pub/linux/utils/util-linux/v${version_major_minor}/util-linux-${version}.tar.xz
+    filename: util-linux.tar.xz
+
+  wireguard-tools:
+    version_arg: WIREGUARD_TOOLS_VERSION
+    sha256: af459827b80bfd31b83b08077f4b5843acb7d18ad9a33a2ef532d3090f291fbf
+    urls:
+      - https://git.zx2c4.com/wireguard-tools/snapshot/wireguard-tools-${version}.tar.xz
+    filename: wireguard-tools.tar.xz
+
+  wireless-regdb:
+    version_arg: WIRELESS_REGDB_VERSION
+    sha256: b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d
+    urls:
+      - https://www.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-${version}.tar.xz
+      - https://mirrors.edge.kernel.org/pub/software/network/wireless-regdb/wireless-regdb-${version}.tar.xz
+    filename: wireless-regdb.tar.xz
+
+  xxhash:
+    version_arg: XXHASH_VERSION
+    sha256: 5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32
+    urls:
+      - https://github.com/Cyan4973/xxHash/archive/refs/tags/v${version}.tar.gz
+    filename: xxhash.tar.gz
+
+  xz:
+    version_arg: XZUTILS_VERSION
+    sha256: 0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9
+    urls:
+      - https://tukaani.org/xz/xz-${version}.tar.gz
+      - https://github.com/tukaani-project/xz/releases/download/v${version}/xz-${version}.tar.gz
+    filename: xz.tar.gz
+
+  # zlib.net refuses or drops connections from the CI runners, so the
+  # author's GitHub release comes first and zlib.net stays as a fallback.
+  zlib:
+    version_arg: ZLIB_VERSION
+    sha256: 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
+    urls:
+      - https://github.com/madler/zlib/releases/download/v${version}/zlib-${version}.tar.gz
+      - https://zlib.net/fossils/zlib-${version}.tar.gz
+    filename: zlib.tar.gz
+
+  zstd:
+    version_arg: ZSTD_VERSION
+    sha256: 289bb207935e5b4f241239f9832e665fa6b9636c3f87f479e125371e13842b8e
+    urls:
+      - https://github.com/facebook/zstd/archive/v${version}.tar.gz
+    filename: zstd.tar.gz
